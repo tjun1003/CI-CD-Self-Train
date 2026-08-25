@@ -9,7 +9,7 @@ ENV HF_ENDPOINT=https://hf-mirror.com \
 COPY requirements.txt ./
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir tensorflow-cpu==2.16.2 sentence-transformers==3.2.1 simpletransformers==0.70.0
+    pip install --no-cache-dir tensorflow-cpu==2.16.2 tf-keras==2.16.0 sentence-transformers==3.2.1 simpletransformers==0.70.0
 
 COPY . .
 
