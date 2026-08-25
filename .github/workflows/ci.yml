@@ -30,5 +30,7 @@ jobs:
           python -m compileall MisRoBERTa.py Utils.py
 
       - name: Run tests
+        env:
+          PYTHONPATH: .
         run: |
-          pytest -q
+          python -m pytest -q
