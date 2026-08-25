@@ -1,0 +1,78 @@
+name: CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      cuda_mode:
+        description: "Use CUDA (1) or CPU (0)"
+        required: true
+        default: "0"
+        type: choice
+        options:
+          - "0"
+          - "1"
+      iterations:
+        description: "Number of training iterations"
+        required: true
+        default: "1"
+        type: string
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  train-and-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set training parameters
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "CUDA_MODE=${{ inputs.cuda_mode }}" >> "$GITHUB_ENV"
+            echo "ITERATIONS=${{ inputs.iterations }}" >> "$GITHUB_ENV"
+          else
+            echo "CUDA_MODE=0" >> "$GITHUB_ENV"
+            echo "ITERATIONS=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install tensorflow-cpu==2.16.2 sentence-transformers==3.2.1 simpletransformers==0.70.0
+
+      - name: Train model
+        env:
+          HF_ENDPOINT: https://hf-mirror.com
+        run: |
+          python MisRoBERTa.py Training.csv "$CUDA_MODE" "$ITERATIONS"
+
+      - name: Upload training artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-model-artifacts
+          path: |
+            saved_models/**
+          if-no-files-found: warn
+
+      - name: Package model for release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tar -czf model-artifacts.tar.gz saved_models
+
+      - name: Publish release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: model-artifacts.tar.gz
