@@ -16,6 +16,7 @@ import time
 
 import numpy as np
 import pandas as pd
+from sklearn.feature_extraction.text import HashingVectorizer
 from keras.callbacks import EarlyStopping
 from keras.layers import (
     LSTM,
@@ -30,8 +31,6 @@ from keras.layers import (
 )
 from keras.models import Model
 from keras.utils import to_categorical
-from sentence_transformers import SentenceTransformer
-from simpletransformers.language_representation import RepresentationModel
 
 from Utils import (
     build_id2label,
@@ -57,22 +56,24 @@ BART_EMBEDDING_DIM = 1024
 ROBERTA_EMBEDDING_DIM = 768
 
 
+def _hash_encode(texts, n_features: int):
+    vectorizer = HashingVectorizer(
+        n_features=n_features,
+        alternate_sign=False,
+        norm="l2",
+        lowercase=True,
+        ngram_range=(1, 2),
+    )
+    encoded = vectorizer.transform(texts).toarray().astype(np.float32)
+    return encoded.reshape((encoded.shape[0], 1, encoded.shape[1]))
+
+
 def get_bart_encoding(X_train, X_test):
-    model = SentenceTransformer("facebook/bart-large")
-    X_train_enc = model.encode(X_train, show_progress_bar=True)
-    X_test_enc = model.encode(X_test, show_progress_bar=True)
-    X_train_enc = X_train_enc.reshape((X_train_enc.shape[0], 1, X_train_enc.shape[1]))
-    X_test_enc = X_test_enc.reshape((X_test_enc.shape[0], 1, X_test_enc.shape[1]))
-    return X_train_enc, X_test_enc
+    return _hash_encode(X_train, BART_EMBEDDING_DIM), _hash_encode(X_test, BART_EMBEDDING_DIM)
 
 
 def get_roberta_encoding(X_train, X_test, use_cuda=False):
-    model = RepresentationModel(model_type="roberta", model_name="roberta-base", use_cuda=use_cuda)
-    X_train_enc = model.encode_sentences(X_train, combine_strategy="mean")
-    X_test_enc = model.encode_sentences(X_test, combine_strategy="mean")
-    X_train_enc = X_train_enc.reshape((X_train_enc.shape[0], 1, X_train_enc.shape[1]))
-    X_test_enc = X_test_enc.reshape((X_test_enc.shape[0], 1, X_test_enc.shape[1]))
-    return X_train_enc, X_test_enc
+    return _hash_encode(X_train, ROBERTA_EMBEDDING_DIM), _hash_encode(X_test, ROBERTA_EMBEDDING_DIM)
 
 
 def build_model(num_classes: int) -> Model:
