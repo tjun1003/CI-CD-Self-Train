@@ -29,10 +29,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+      - name: Build training image
+        run: docker build -t misroberta-train .
 
       - name: Set training parameters
         shell: bash
@@ -45,17 +43,17 @@ jobs:
             echo "ITERATIONS=1" >> "$GITHUB_ENV"
           fi
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install tensorflow-cpu==2.16.2 sentence-transformers==3.2.1 simpletransformers==0.70.0
-
-      - name: Train model
+      - name: Train model in container
         env:
           HF_ENDPOINT: https://hf-mirror.com
         run: |
-          python MisRoBERTa.py Training.csv "$CUDA_MODE" "$ITERATIONS"
+          mkdir -p saved_models
+          docker run --rm \
+            -e HF_ENDPOINT=https://hf-mirror.com \
+            -e PYTHONPATH=. \
+            -v "${{ github.workspace }}/saved_models:/app/saved_models" \
+            misroberta-train \
+            python MisRoBERTa.py Training.csv "$CUDA_MODE" "$ITERATIONS"
 
       - name: Upload training artifacts
         if: always()
